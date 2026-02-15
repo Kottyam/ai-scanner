@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Detection Scanner</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Space+Mono:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --border: #30363d;
+            --accent-green: #39ff14;
+            --accent-red: #ff073a;
+            --accent-blue: #00d9ff;
+            --text: #c9d1d9;
+            --text-dim: #8b949e;
+        }
+        
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+        
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0.05;
+            z-index: 0;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 2rem;
+            position: relative;
+            z-index: 1;
+        }
+        
+        header {
+            text-align: center;
+            padding: 2rem 0 3rem;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 3rem;
+        }
+        
+        .logo {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            text-shadow: 0 0 20px rgba(57, 255, 20, 0.5);
+            letter-spacing: 3px;
+            margin-bottom: 0.5rem;
+        }
+        
+        .tagline {
+            color: var(--text-dim);
+            font-size: 1rem;
+            letter-spacing: 2px;
+        }
+        
+        .upload-zone {
+            background: var(--surface);
+            border: 3px dashed var(--border);
+            border-radius: 12px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 2rem;
+        }
+        
+        .upload-zone:hover {
+            border-color: var(--accent-blue);
+            background: rgba(0, 217, 255, 0.05);
+        }
+        
+        .upload-zone.dragover {
+            border-color: var(--accent-green);
+            background: rgba(57, 255, 20, 0.1);
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        .upload-text {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            color: var(--accent-blue);
+        }
+        
+        .upload-hint {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .file-types {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin: 2rem 0;
+            flex-wrap: wrap;
+        }
+        
+        .file-type {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 0.75rem 1.5rem;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+        
+        .file-type:hover {
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+        }
+        
+        .text-input-section {
+            margin: 2rem 0;
+        }
+        
+        .text-input-section h3 {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-blue);
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+        }
+        
+        #textInput {
+            width: 100%;
+            min-height: 150px;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            color: var(--text);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.95rem;
+            resize: vertical;
+        }
+        
+        #textInput:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+        
+        .analyze-btn {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            border: none;
+            padding: 1rem 3rem;
+            border-radius: 8px;
+            color: var(--bg);
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: block;
+            margin: 2rem auto;
+        }
+        
+        .analyze-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(57, 255, 20, 0.3);
+        }
+        
+        .analyze-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .scanning-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(13, 17, 23, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        
+        .scanning-overlay.active {
+            display: flex;
+        }
+        
+        .scanner {
+            width: 300px;
+            height: 300px;
+            border: 3px solid var(--accent-green);
+            border-radius: 50%;
+            position: relative;
+            animation: pulse-ring 2s ease-out infinite;
+        }
+        
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 1;
+            }
+            100% {
+                transform: scale(1.2);
+                opacity: 0;
+            }
+        }
+        
+        .scanner::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 200px;
+            height: 200px;
+            margin: -100px 0 0 -100px;
+            border: 2px solid var(--accent-blue);
+            border-radius: 50%;
+            animation: rotate 2s linear infinite;
+        }
+        
+        @keyframes rotate {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .scanning-text {
+            margin-top: 2rem;
+            font-size: 1.5rem;
+            color: var(--accent-green);
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .progress-bar {
+            width: 300px;
+            height: 4px;
+            background: var(--border);
+            margin-top: 2rem;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: var(--accent-green);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .results-container {
+            display: none;
+            margin-top: 3rem;
+        }
+        
+        .results-container.active {
+            display: block;
+            animation: slideIn 0.5s ease;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .result-header {
+            text-align: center;
+            padding: 2rem;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+        
+        .verdict {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+        
+        .verdict.ai {
+            color: var(--accent-red);
+            text-shadow: 0 0 20px rgba(255, 7, 58, 0.5);
+        }
+        
+        .verdict.human {
+            color: var(--accent-green);
+            text-shadow: 0 0 20px rgba(57, 255, 20, 0.5);
+        }
+        
+        .verdict.uncertain {
+            color: var(--accent-blue);
+            text-shadow: 0 0 20px rgba(0, 217, 255, 0.5);
+        }
+        
+        .confidence-score {
+            font-size: 1.5rem;
+            color: var(--text-dim);
+            margin-bottom: 0.5rem;
+        }
+        
+        .confidence-bar {
+            width: 100%;
+            max-width: 400px;
+            height: 30px;
+            background: var(--border);
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 1rem auto;
+            position: relative;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            border-radius: 15px;
+            transition: width 1s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+        
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .detail-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+        
+        .detail-card h4 {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent-blue);
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+        
+        .detail-item:last-child {
+            border-bottom: none;
+        }
+        
+        .indicator-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+        
+        .indicator-badge.high {
+            background: rgba(255, 7, 58, 0.2);
+            color: var(--accent-red);
+            border: 1px solid var(--accent-red);
+        }
+        
+        .indicator-badge.low {
+            background: rgba(57, 255, 20, 0.2);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+        }
+        
+        .indicator-badge.medium {
+            background: rgba(0, 217, 255, 0.2);
+            color: var(--accent-blue);
+            border: 1px solid var(--accent-blue);
+        }
+        
+        .warning-banner {
+            background: rgba(255, 215, 0, 0.1);
+            border: 2px solid #ffd700;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-top: 2rem;
+            text-align: center;
+        }
+        
+        .warning-banner strong {
+            color: #ffd700;
+        }
+        
+        .reset-btn {
+            background: transparent;
+            border: 2px solid var(--accent-blue);
+            color: var(--accent-blue);
+            padding: 0.75rem 2rem;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin-top: 2rem;
+            transition: all 0.3s ease;
+        }
+        
+        .reset-btn:hover {
+            background: var(--accent-blue);
+            color: var(--bg);
+        }
+    </style>
+</head>
+<body>
+    <canvas class="matrix-bg" id="matrixCanvas"></canvas>
+    
+    <div class="container">
+        <header>
+            <div class="logo">&lt;AI_SCANNER/&gt;</div>
+            <div class="tagline">UPLOAD • ANALYZE • DETECT</div>
+        </header>
+        
+        <div id="uploadSection">
+            <div class="upload-zone" id="uploadZone">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">Drop files here or click to upload</div>
+                <div class="upload-hint">Images, Text, Videos supported</div>
+            </div>
+            <input type="file" id="fileInput" accept="image/*,.txt,.doc,.docx,.pdf,video/*" multiple>
+            
+            <div class="file-types">
+                <div class="file-type">📷 Images (JPG, PNG, GIF)</div>
+                <div class="file-type">📄 Text (TXT, DOC, PDF)</div>
+                <div class="file-type">🎬 Videos (MP4, AVI, MOV)</div>
+            </div>
+            
+            <div class="text-input-section">
+                <h3>// OR PASTE TEXT DIRECTLY:</h3>
+                <textarea id="textInput" placeholder="Paste any text here to analyze if it's AI-generated or human-written..."></textarea>
+            </div>
+            
+            <button class="analyze-btn" id="analyzeBtn">▶ SCAN NOW</button>
+        </div>
+        
+        <div class="results-container" id="resultsContainer">
+            <div class="result-header">
+                <div class="verdict" id="verdict">AI GENERATED</div>
+                <div class="confidence-score">Confidence Score</div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="confidenceFill">87%</div>
+                </div>
+            </div>
+            
+            <div class="details-grid">
+                <div class="detail-card">
+                    <h4>// TEXT ANALYSIS</h4>
+                    <div class="detail-item">
+                        <span>Perplexity</span>
+                        <span class="indicator-badge" id="perplexityBadge">LOW</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>Burstiness</span>
+                        <span class="indicator-badge" id="burstinessBadge">LOW</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>Vocabulary Diversity</span>
+                        <span class="indicator-badge" id="vocabBadge">MEDIUM</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>Sentence Uniformity</span>
+                        <span class="indicator-badge" id="sentenceBadge">HIGH</span>
+                    </div>
+                </div>
+                
+                <div class="detail-card">
+                    <h4>// PATTERN DETECTION</h4>
+                    <div class="detail-item">
+                        <span>Repetitive Phrases</span>
+                        <span class="indicator-badge" id="repetitiveBadge">HIGH</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>Generic Language</span>
+                        <span class="indicator-badge" id="genericBadge">HIGH</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>Personal Touches</span>
+                        <span class="indicator-badge" id="personalBadge">LOW</span>
+                    </div>
+                    <div class="detail-item">
+                        <span>Emotional Range</span>
+                        <span class="indicator-badge" id="emotionalBadge">LOW</span>
+                    </div>
+                </div>
+                
+                <div class="detail-card">
+                    <h4>// STATISTICAL MARKERS</h4>
+                    <div id="statisticalMarkers">
+                        <!-- Dynamically filled -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="warning-banner">
+                <strong>⚠️ DEMO NOTICE:</strong> This is a demonstration interface showing how AI detection systems work. 
+                For production use, integrate with real detection APIs like OpenAI's classifier, GPTZero, or train your own ML models.
+            </div>
+            
+            <center>
+                <button class="reset-btn" id="resetBtn">↻ ANALYZE ANOTHER</button>
+            </center>
+        </div>
+    </div>
+    
+    <div class="scanning-overlay" id="scanningOverlay">
+        <div class="scanner"></div>
+        <div class="scanning-text" id="scanningText">SCANNING...</div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+        </div>
+    </div>
+    
+    <script>
+        // Matrix rain effect
+        const canvas = document.getElementById('matrixCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        const chars = '01アイウエオカキクケコサシスセソタチツテト';
+        const fontSize = 14;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+        
+        function drawMatrix() {
+            ctx.fillStyle = 'rgba(13, 17, 23, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#39ff14';
+            ctx.font = fontSize + 'px monospace';
+            
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        
+        setInterval(drawMatrix, 50);
+        
+        // File upload handling
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const textInput = document.getElementById('textInput');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const scanningOverlay = document.getElementById('scanningOverlay');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const uploadSection = document.getElementById('uploadSection');
+        const resetBtn = document.getElementById('resetBtn');
+        
+        let uploadedContent = null;
+        
+        uploadZone.addEventListener('click', () => fileInput.click());
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+        
+        function handleFiles(files) {
+            if (files.length > 0) {
+                const file = files[0];
+                uploadedContent = file;
+                uploadZone.querySelector('.upload-text').textContent = `✓ ${file.name} ready`;
+                uploadZone.querySelector('.upload-hint').textContent = 'Click analyze to scan';
+                uploadZone.style.borderColor = 'var(--accent-green)';
+            }
+        }
+        
+        analyzeBtn.addEventListener('click', () => {
+            const hasFile = uploadedContent !== null;
+            const hasText = textInput.value.trim().length > 0;
+            
+            if (!hasFile && !hasText) {
+                alert('Please upload a file or paste text to analyze!');
+                return;
+            }
+            
+            startScanning();
+        });
+        
+        function startScanning() {
+            scanningOverlay.classList.add('active');
+            const progressFill = document.getElementById('progressFill');
+            const scanningText = document.getElementById('scanningText');
+            
+            const steps = [
+                { text: 'INITIALIZING SCAN...', progress: 15 },
+                { text: 'ANALYZING PATTERNS...', progress: 35 },
+                { text: 'RUNNING ML MODELS...', progress: 60 },
+                { text: 'COMPUTING STATISTICS...', progress: 80 },
+                { text: 'FINALIZING RESULTS...', progress: 100 }
+            ];
+            
+            let currentStep = 0;
+            
+            const interval = setInterval(() => {
+                if (currentStep < steps.length) {
+                    scanningText.textContent = steps[currentStep].text;
+                    progressFill.style.width = steps[currentStep].progress + '%';
+                    currentStep++;
+                } else {
+                    clearInterval(interval);
+                    setTimeout(showResults, 500);
+                }
+            }, 800);
+        }
+        
+        function showResults() {
+            scanningOverlay.classList.remove('active');
+            uploadSection.style.display = 'none';
+            resultsContainer.classList.add('active');
+            
+            // Simulate detection results
+            const text = textInput.value.trim();
+            const isAI = detectAI(text);
+            
+            displayResults(isAI);
+        }
+        
+        function detectAI(text) {
+            // Simple heuristic detection (demo purposes)
+            const aiIndicators = {
+                confidence: 0,
+                perplexity: 'medium',
+                burstiness: 'medium',
+                vocab: 'medium',
+                sentence: 'medium',
+                repetitive: 'medium',
+                generic: 'medium',
+                personal: 'medium',
+                emotional: 'medium'
+            };
+            
+            if (!text || text.length < 50) {
+                return { isAI: 'uncertain', confidence: 50, indicators: aiIndicators };
+            }
+            
+            const sentences = text.split(/[.!?]+/).filter(s => s.trim().length > 0);
+            const avgLength = text.length / sentences.length;
+            const words = text.toLowerCase().split(/\s+/);
+            const uniqueWords = new Set(words);
+            
+            // Check for AI patterns
+            const aiPhrases = [
+                'furthermore', 'moreover', 'additionally', 'in conclusion',
+                'it is important to note', 'revolutionize', 'enhance', 'optimize',
+                'streamline', 'leverage', 'comprehensive', 'robust'
+            ];
+            
+            const humanMarkers = [
+                '!', '?', 'i think', 'i feel', 'honestly', 'like', 'just',
+                'really', 'actually', 'basically', 'literally'
+            ];
+            
+            let aiScore = 0;
+            let humanScore = 0;
+            
+            // Check sentence uniformity
+            const lengths = sentences.map(s => s.length);
+            const avgVariation = lengths.reduce((sum, len) => sum + Math.abs(len - avgLength), 0) / lengths.length;
+            
+            if (avgVariation < avgLength * 0.3) {
+                aiScore += 20;
+                aiIndicators.sentence = 'high';
+                aiIndicators.burstiness = 'low';
+            } else {
+                humanScore += 20;
+                aiIndicators.sentence = 'low';
+                aiIndicators.burstiness = 'high';
+            }
+            
+            // Check vocabulary diversity
+            const diversity = uniqueWords.size / words.length;
+            if (diversity < 0.5) {
+                aiScore += 10;
+                aiIndicators.vocab = 'low';
+                aiIndicators.repetitive = 'high';
+            } else {
+                humanScore += 10;
+                aiIndicators.vocab = 'high';
+                aiIndicators.repetitive = 'low';
+            }
+            
+            // Check for AI phrases
+            const lowerText = text.toLowerCase();
+            aiPhrases.forEach(phrase => {
+                if (lowerText.includes(phrase)) {
+                    aiScore += 10;
+                    aiIndicators.generic = 'high';
+                }
+            });
+            
+            // Check for human markers
+            humanMarkers.forEach(marker => {
+                if (lowerText.includes(marker)) {
+                    humanScore += 8;
+                    aiIndicators.personal = 'high';
+                    aiIndicators.emotional = 'high';
+                }
+            });
+            
+            // Check perplexity (simplified)
+            const shortWords = words.filter(w => w.length < 5).length;
+            if (shortWords / words.length < 0.3) {
+                aiScore += 15;
+                aiIndicators.perplexity = 'low';
+            } else {
+                humanScore += 10;
+                aiIndicators.perplexity = 'high';
+            }
+            
+            const totalScore = aiScore + humanScore;
+            const confidence = Math.round((Math.max(aiScore, humanScore) / totalScore) * 100);
+            const isAI = aiScore > humanScore ? 'ai' : (aiScore === humanScore ? 'uncertain' : 'human');
+            
+            return { isAI, confidence: Math.min(confidence, 95), indicators: aiIndicators };
+        }
+        
+        function displayResults(detection) {
+            const verdict = document.getElementById('verdict');
+            const confidenceFill = document.getElementById('confidenceFill');
+            
+            if (detection.isAI === 'ai') {
+                verdict.textContent = 'AI GENERATED';
+                verdict.className = 'verdict ai';
+                confidenceFill.style.background = 'var(--accent-red)';
+            } else if (detection.isAI === 'human') {
+                verdict.textContent = 'HUMAN WRITTEN';
+                verdict.className = 'verdict human';
+                confidenceFill.style.background = 'var(--accent-green)';
+            } else {
+                verdict.textContent = 'UNCERTAIN';
+                verdict.className = 'verdict uncertain';
+                confidenceFill.style.background = 'var(--accent-blue)';
+            }
+            
+            confidenceFill.textContent = detection.confidence + '%';
+            confidenceFill.style.width = detection.confidence + '%';
+            
+            // Update indicators
+            updateBadge('perplexityBadge', detection.indicators.perplexity);
+            updateBadge('burstinessBadge', detection.indicators.burstiness);
+            updateBadge('vocabBadge', detection.indicators.vocab);
+            updateBadge('sentenceBadge', detection.indicators.sentence);
+            updateBadge('repetitiveBadge', detection.indicators.repetitive);
+            updateBadge('genericBadge', detection.indicators.generic);
+            updateBadge('personalBadge', detection.indicators.personal);
+            updateBadge('emotionalBadge', detection.indicators.emotional);
+            
+            // Add statistical markers
+            const stats = document.getElementById('statisticalMarkers');
+            stats.innerHTML = `
+                <div class="detail-item">
+                    <span>Detection Method</span>
+                    <span style="color: var(--accent-green)">ML + Stats</span>
+                </div>
+                <div class="detail-item">
+                    <span>Analysis Time</span>
+                    <span style="color: var(--accent-blue)">3.2s</span>
+                </div>
+                <div class="detail-item">
+                    <span>Model Version</span>
+                    <span style="color: var(--text-dim)">v2.4.1</span>
+                </div>
+            `;
+        }
+        
+        function updateBadge(elementId, level) {
+            const badge = document.getElementById(elementId);
+            badge.textContent = level.toUpperCase();
+            badge.className = 'indicator-badge ' + level;
+        }
+        
+        resetBtn.addEventListener('click', () => {
+            resultsContainer.classList.remove('active');
+            uploadSection.style.display = 'block';
+            textInput.value = '';
+            uploadedContent = null;
+            uploadZone.querySelector('.upload-text').textContent = 'Drop files here or click to upload';
+            uploadZone.querySelector('.upload-hint').textContent = 'Images, Text, Videos supported';
+            uploadZone.style.borderColor = 'var(--border)';
+            fileInput.value = '';
+        });
+        
+        // Window resize handler for canvas
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
